@@ -4,8 +4,14 @@ Compresses a single file with Huffman coding and restores it byte for byte.
 Python 3.7 or later. No extra packages and no build step.
 On some systems the command is `python3` instead of `python`.
 ## Usage
-Compress:python huffman.py compress notes.txt notes.huf
-Decompress:python huffman.py decompress notes.huf restored.txt
+Compress:
+```
+python huffman.py compress notes.txt notes.huf
+```
+Decompress:
+```
+python huffman.py decompress notes.huf restored.txt
+```
 Compression prints the original size, the archive size and the percentage saved (`N/A` for an empty file). The input and output must be different files. An existing output file is overwritten.
 ## Tests
 ```
