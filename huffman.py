@@ -1,3 +1,4 @@
+import os
 import sys
 import heapq
 class Node:
@@ -20,10 +21,8 @@ def build_tree(frequencies):
     while len(heap) > 1:
         first = heapq.heappop(heap)[3]
         second = heapq.heappop(heap)[3]
-        parent = Node(frequency=first.frequency + second.frequency,left=first,right=second)
-        heapq.heappush(
-            heap,
-            (parent.frequency, parent.min_byte, serial, parent))
+        parent = Node(frequency=first.frequency + second.frequency, left=first, right=second)
+        heapq.heappush(heap, (parent.frequency, parent.min_byte, serial, parent))
         serial += 1
     return heap[0][3]
 def generate_codes(root):
@@ -78,6 +77,11 @@ def compress(input_file, output_file):
     else:
         saved = 100 * (1 - archive_size / original_size)
         print("Percentage saved: {:.2f}%".format(saved))
+def parse_number(text):
+    value = int(text)
+    if str(value).encode("ascii") != text:
+        raise ValueError("Invalid number")
+    return value
 def read_header(data):
     position = 0
     def read_line():
@@ -91,7 +95,7 @@ def read_header(data):
     if read_line() != b"HUF1":
         raise ValueError("Invalid archive signature")
     try:
-        k = int(read_line())
+        k = parse_number(read_line())
     except ValueError:
         raise ValueError("Invalid distinct byte count")
     if k < 0 or k > 256:
@@ -104,8 +108,8 @@ def read_header(data):
             parts = line.split(b" ")
             if len(parts) != 2:
                 raise ValueError
-            byte = int(parts[0])
-            frequency = int(parts[1])
+            byte = parse_number(parts[0])
+            frequency = parse_number(parts[1])
         except ValueError:
             raise ValueError("Invalid frequency table entry")
         if byte < 0 or byte > 255:
@@ -123,6 +127,10 @@ def decompress(input_file, output_file):
     frequencies, payload = read_header(archive)
     total_bytes = sum(frequencies)
     root = build_tree(frequencies)
+    codes = generate_codes(root)
+    bit_count = sum(frequencies[byte] * len(code) for byte, code in codes.items())
+    if len(payload) > (bit_count + 7) // 8:
+        raise ValueError("Unexpected data after payload")
     if root is None:
         if payload:
             raise ValueError("Unexpected payload in empty archive")
@@ -169,14 +177,20 @@ def main():
         operation = sys.argv[1]
         input_file = sys.argv[2]
         output_file = sys.argv[3]
+        if os.path.exists(output_file) and os.path.samefile(input_file, output_file):
+            raise ValueError("Input and output must be different files")
         if operation == "compress":
             compress(input_file, output_file)
         elif operation == "decompress":
             decompress(input_file, output_file)
         else:
             print("Error: Unknown operation")
-            return
+            sys.exit(1)
     except (OSError, ValueError) as error:
         print("Error:", error)
+        sys.exit(1)
+    except (MemoryError, OverflowError):
+        print("Error: Stored frequencies are too large to restore")
+        sys.exit(1)
 if __name__ == "__main__":
     main()
